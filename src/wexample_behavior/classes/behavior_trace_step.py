@@ -16,9 +16,9 @@ class BehaviorTraceStep(BaseClass):
     from a trace was not read."""
 
     id: str = public_field(description="The id of what was read, a subtree's nodes under the subtree's.")
+    reason: str | None = public_field(default=None, description="For a leaf, what decided it.")
     status: BehaviorStatus = public_field(description="Its answer, inverted already where it is inverted.")
     value: Any = public_field(default=None, description="For a leaf, what it read.")
-    reason: str | None = public_field(default=None, description="For a leaf, what decided it.")
 
     def to_dict(self) -> dict[str, Any]:
         written: dict[str, Any] = {"id": self.id, "status": self.status.value}

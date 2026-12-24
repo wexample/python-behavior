@@ -25,6 +25,22 @@ def behavior_leaves(tree: BehaviorTree, catalog: BehaviorCatalog) -> list[tuple[
     return found
 
 
+def behavior_subtree_names(node: BehaviorNode) -> list[str]:
+    """The names of the trees a node reads in place of a subtree, under it or itself — not through them."""
+    if node.type == NODE_SUBTREE:
+        return [node.settings[SUBTREE_SETTING]]
+    return [name for child in node.children for name in behavior_subtree_names(child)]
+
+
+def behavior_sufficient_leaves(tree: BehaviorTree, catalog: BehaviorCatalog) -> list[tuple[str, BehaviorNode]]:
+    """The leaves whose success alone makes the tree succeed, whatever the others answer: reached from the
+    root through selectors — and sequences of one child — alone, nothing inverted and no decorator on the
+    way. What an application may act on ahead, as soon as one of them would succeed."""
+    found: list[tuple[str, BehaviorNode]] = []
+    _sufficient(tree.root, catalog, "", found)
+    return found
+
+
 def _leaves(node: BehaviorNode, catalog: BehaviorCatalog, prefix: str, found: list[tuple[str, BehaviorNode | BehaviorDecorator]]) -> None:
     for decorator in node.decorators:
         found.append((prefix + decorator.id, decorator))
@@ -37,15 +53,6 @@ def _leaves(node: BehaviorNode, catalog: BehaviorCatalog, prefix: str, found: li
         found.append((prefix + node.id, node))
 
 
-def behavior_sufficient_leaves(tree: BehaviorTree, catalog: BehaviorCatalog) -> list[tuple[str, BehaviorNode]]:
-    """The leaves whose success alone makes the tree succeed, whatever the others answer: reached from the
-    root through selectors — and sequences of one child — alone, nothing inverted and no decorator on the
-    way. What an application may act on ahead, as soon as one of them would succeed."""
-    found: list[tuple[str, BehaviorNode]] = []
-    _sufficient(tree.root, catalog, "", found)
-    return found
-
-
 def _sufficient(node: BehaviorNode, catalog: BehaviorCatalog, prefix: str, found: list[tuple[str, BehaviorNode]]) -> None:
     if node.decorators or node.invert:
         return
@@ -56,10 +63,3 @@ def _sufficient(node: BehaviorNode, catalog: BehaviorCatalog, prefix: str, found
         _sufficient(catalog.trees[node.settings[SUBTREE_SETTING]].root, catalog, f"{prefix}{node.id}/", found)
     elif node.type != NODE_SEQUENCE:
         found.append((prefix + node.id, node))
-
-
-def behavior_subtree_names(node: BehaviorNode) -> list[str]:
-    """The names of the trees a node reads in place of a subtree, under it or itself — not through them."""
-    if node.type == NODE_SUBTREE:
-        return [node.settings[SUBTREE_SETTING]]
-    return [name for child in node.children for name in behavior_subtree_names(child)]

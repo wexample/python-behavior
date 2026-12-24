@@ -15,14 +15,6 @@ from wexample_behavior.classes.stateless_behavior_evaluator import (
 )
 
 
-@pytest.mark.parametrize("case", CASES["validation"], ids=[case["name"] for case in CASES["validation"]])
-def test_a_tree_is_refused_for_what_is_wrong_with_it(case: dict[str, Any]) -> None:
-    issues = BehaviorValidator(catalog=catalog()).issues(case["tree"], case.get("as"))
-
-    assert [{"code": issue.code, "path": issue.path} for issue in issues] == case["issues"]
-    assert all(issue.message for issue in issues)
-
-
 @pytest.mark.parametrize("case", CASES["evaluation"], ids=[case["name"] for case in CASES["evaluation"]])
 def test_a_tree_answers_the_same_with_its_trace(case: dict[str, Any]) -> None:
     cases_catalog = catalog()
@@ -37,3 +29,11 @@ def test_a_tree_answers_the_same_with_its_trace(case: dict[str, Any]) -> None:
         assert values[node_id] == value
     if "reason" in case:
         assert result.outcome is not None and result.outcome.reason == case["reason"]
+
+
+@pytest.mark.parametrize("case", CASES["validation"], ids=[case["name"] for case in CASES["validation"]])
+def test_a_tree_is_refused_for_what_is_wrong_with_it(case: dict[str, Any]) -> None:
+    issues = BehaviorValidator(catalog=catalog()).issues(case["tree"], case.get("as"))
+
+    assert [{"code": issue.code, "path": issue.path} for issue in issues] == case["issues"]
+    assert all(issue.message for issue in issues)

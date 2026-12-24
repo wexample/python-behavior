@@ -14,14 +14,13 @@ class BehaviorNode(BaseClass):
     """A node of a tree: a composite holding children read in their order (`sequence`, `selector`), a tree
     of the catalog read in its place (`subtree`), or a leaf — a type of the catalog, given its settings. Its
     decorators are read before it; its own answer inverted or not (`invert`), once read."""
-
-    id: str = public_field(description="Its id, unique in its tree among the nodes and the decorators alike.")
-    type: str = public_field(description="A composite's (NODE_SEQUENCE, NODE_SELECTOR), NODE_SUBTREE, or a leaf type of the catalog.")
-    settings: dict[str, Any] = public_field(factory=dict, description="What its leaf type is told; a subtree, the name of its tree.")
     children: list[BehaviorNode] = public_field(factory=list, description="A composite's children, in the order they are read.")
     decorators: list[BehaviorDecorator] = public_field(factory=list, description="The conditions read before it, in their order.")
+    id: str = public_field(description="Its id, unique in its tree among the nodes and the decorators alike.")
     invert: bool = public_field(default=False, description="Its answer inverted, once read — not its decorators'.")
     label: str | None = public_field(default=None, description="What a reader calls it, when not its type.")
+    settings: dict[str, Any] = public_field(factory=dict, description="What its leaf type is told; a subtree, the name of its tree.")
+    type: str = public_field(description="A composite's (NODE_SEQUENCE, NODE_SELECTOR), NODE_SUBTREE, or a leaf type of the catalog.")
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> BehaviorNode:

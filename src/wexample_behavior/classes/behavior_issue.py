@@ -11,8 +11,8 @@ class BehaviorIssue(BaseClass):
     tree as written (`/root/children/0/settings`), and a sentence saying it."""
 
     code: str = public_field(description="What is wrong (ISSUE_*), the same in every language a tree is checked in.")
-    path: str = public_field(description="Where, as a JSON pointer in the tree as written: empty for the tree itself.")
     message: str = public_field(description="What is wrong, in a sentence.")
+    path: str = public_field(description="Where, as a JSON pointer in the tree as written: empty for the tree itself.")
 
     def to_dict(self) -> dict[str, str]:
         return {"code": self.code, "path": self.path, "message": self.message}

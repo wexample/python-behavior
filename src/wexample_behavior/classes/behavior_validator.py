@@ -51,6 +51,12 @@ class BehaviorValidator(BaseClass):
 
     catalog: BehaviorCatalog = public_field(description="The leaf types and the named trees a tree may use.")
 
+    @staticmethod
+    def _keys(data: dict[str, Any], allowed: tuple[str, ...], path: str, issues: list[BehaviorIssue]) -> None:
+        for key in data:
+            if key not in allowed:
+                issues.append(BehaviorIssue(code=ISSUE_KEY_UNKNOWN, path=f"{path}/{key}", message=f"Nothing is read from « {key} »."))
+
     def issues(self, data: Any, name: str | None = None) -> list[BehaviorIssue]:
         """Everything wrong with that tree, nothing for one that may be read. Its name, when it is kept among
         the catalog's trees: a subtree reaching it again, through others or not, is a cycle."""
@@ -63,6 +69,39 @@ class BehaviorValidator(BaseClass):
             return issues
         self._node(data["root"], "/root", set(), name, issues)
         return issues
+
+    def _common(self, node: dict[str, Any], path: str, ids: set[str], issues: list[BehaviorIssue]) -> None:
+        """What a node and a decorator hold alike: an id of their own, a type, maybe a label, settings and an inversion."""
+        node_id = node.get("id")
+        if not isinstance(node_id, str) or not node_id:
+            issues.append(BehaviorIssue(code=ISSUE_NODE_ID_MISSING, path=path, message="Every node has an id."))
+        elif node_id in ids:
+            issues.append(BehaviorIssue(code=ISSUE_NODE_ID_DUPLICATE, path=path, message=f"The id « {node_id} » is another node's."))
+        else:
+            ids.add(node_id)
+        kind = node.get("type")
+        if not isinstance(kind, str) or not kind:
+            issues.append(BehaviorIssue(code=ISSUE_NODE_TYPE_MISSING, path=path, message="Every node has a type."))
+        if "label" in node and not isinstance(node["label"], str):
+            issues.append(BehaviorIssue(code=ISSUE_LABEL_NOT_STRING, path=f"{path}/label", message="A label is a text."))
+        if "invert" in node and not isinstance(node["invert"], bool):
+            issues.append(BehaviorIssue(code=ISSUE_INVERT_NOT_BOOLEAN, path=f"{path}/invert", message="An inversion is true or false."))
+        if "settings" in node and not isinstance(node["settings"], dict):
+            issues.append(BehaviorIssue(code=ISSUE_SETTINGS_NOT_OBJECT, path=f"{path}/settings", message="Settings are an object."))
+
+    def _decorator(self, decorator: Any, path: str, ids: set[str], issues: list[BehaviorIssue]) -> None:
+        if not isinstance(decorator, dict):
+            issues.append(BehaviorIssue(code=ISSUE_NODE_NOT_OBJECT, path=path, message="A decorator is an object."))
+            return
+        self._keys(decorator, DECORATOR_KEYS, path, issues)
+        self._common(decorator, path, ids, issues)
+        kind = decorator.get("type")
+        if not isinstance(kind, str) or not kind:
+            return
+        if kind in self.catalog.leaves:
+            self._settings(kind, decorator, path, issues)
+        else:
+            issues.append(BehaviorIssue(code=ISSUE_NODE_TYPE_UNKNOWN, path=path, message=f"No leaf type « {kind} » to decorate with."))
 
     def _node(self, node: Any, path: str, ids: set[str], name: str | None, issues: list[BehaviorIssue]) -> None:
         if not isinstance(node, dict):
@@ -98,38 +137,12 @@ class BehaviorValidator(BaseClass):
         else:
             issues.append(BehaviorIssue(code=ISSUE_NODE_TYPE_UNKNOWN, path=path, message=f"No node type « {kind} »."))
 
-    def _decorator(self, decorator: Any, path: str, ids: set[str], issues: list[BehaviorIssue]) -> None:
-        if not isinstance(decorator, dict):
-            issues.append(BehaviorIssue(code=ISSUE_NODE_NOT_OBJECT, path=path, message="A decorator is an object."))
-            return
-        self._keys(decorator, DECORATOR_KEYS, path, issues)
-        self._common(decorator, path, ids, issues)
-        kind = decorator.get("type")
-        if not isinstance(kind, str) or not kind:
-            return
-        if kind in self.catalog.leaves:
-            self._settings(kind, decorator, path, issues)
-        else:
-            issues.append(BehaviorIssue(code=ISSUE_NODE_TYPE_UNKNOWN, path=path, message=f"No leaf type « {kind} » to decorate with."))
-
-    def _common(self, node: dict[str, Any], path: str, ids: set[str], issues: list[BehaviorIssue]) -> None:
-        """What a node and a decorator hold alike: an id of their own, a type, maybe a label, settings and an inversion."""
-        node_id = node.get("id")
-        if not isinstance(node_id, str) or not node_id:
-            issues.append(BehaviorIssue(code=ISSUE_NODE_ID_MISSING, path=path, message="Every node has an id."))
-        elif node_id in ids:
-            issues.append(BehaviorIssue(code=ISSUE_NODE_ID_DUPLICATE, path=path, message=f"The id « {node_id} » is another node's."))
-        else:
-            ids.add(node_id)
-        kind = node.get("type")
-        if not isinstance(kind, str) or not kind:
-            issues.append(BehaviorIssue(code=ISSUE_NODE_TYPE_MISSING, path=path, message="Every node has a type."))
-        if "label" in node and not isinstance(node["label"], str):
-            issues.append(BehaviorIssue(code=ISSUE_LABEL_NOT_STRING, path=f"{path}/label", message="A label is a text."))
-        if "invert" in node and not isinstance(node["invert"], bool):
-            issues.append(BehaviorIssue(code=ISSUE_INVERT_NOT_BOOLEAN, path=f"{path}/invert", message="An inversion is true or false."))
-        if "settings" in node and not isinstance(node["settings"], dict):
-            issues.append(BehaviorIssue(code=ISSUE_SETTINGS_NOT_OBJECT, path=f"{path}/settings", message="Settings are an object."))
+    def _reaches(self, tree: str, name: str, seen: set[str]) -> bool:
+        """Whether that tree is that name, or reads it through its subtrees."""
+        if tree == name:
+            return True
+        seen.add(tree)
+        return any(inner not in seen and self._reaches(inner, name, seen) for inner in behavior_subtree_names(self.catalog.trees[tree].root))
 
     def _settings(self, kind: str, node: dict[str, Any], path: str, issues: list[BehaviorIssue]) -> None:
         settings = node.get("settings", {})
@@ -146,16 +159,3 @@ class BehaviorValidator(BaseClass):
             issues.append(BehaviorIssue(code=ISSUE_SUBTREE_UNKNOWN, path=where, message=f"No tree « {tree} » to read in its place."))
         elif name is not None and self._reaches(tree, name, set()):
             issues.append(BehaviorIssue(code=ISSUE_SUBTREE_CYCLE, path=where, message=f"The tree « {tree} » leads back to « {name} »."))
-
-    def _reaches(self, tree: str, name: str, seen: set[str]) -> bool:
-        """Whether that tree is that name, or reads it through its subtrees."""
-        if tree == name:
-            return True
-        seen.add(tree)
-        return any(inner not in seen and self._reaches(inner, name, seen) for inner in behavior_subtree_names(self.catalog.trees[tree].root))
-
-    @staticmethod
-    def _keys(data: dict[str, Any], allowed: tuple[str, ...], path: str, issues: list[BehaviorIssue]) -> None:
-        for key in data:
-            if key not in allowed:
-                issues.append(BehaviorIssue(code=ISSUE_KEY_UNKNOWN, path=f"{path}/{key}", message=f"Nothing is read from « {key} »."))

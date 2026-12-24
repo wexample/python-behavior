@@ -18,6 +18,13 @@ from wexample_behavior.enums.behavior_status import BehaviorStatus
 CASES = json.loads((Path(__file__).parent / "fixtures" / "behavior_cases.json").read_text())
 
 
+def catalog() -> BehaviorCatalog:
+    return BehaviorCatalog(
+        leaves={"fixed": FixedLeafType(), "read": ReadLeafType()},
+        trees={name: BehaviorTree.from_dict(tree) for name, tree in CASES["trees"].items()},
+    )
+
+
 class FixedLeafType(AbstractBehaviorLeafType):
     """Answers what its settings say."""
 
@@ -42,10 +49,3 @@ class ReadLeafType(AbstractBehaviorLeafType):
         if not isinstance(settings.get("at_least"), (int, float)) or isinstance(settings.get("at_least"), bool):
             issues.append("Its bound is a number.")
         return issues
-
-
-def catalog() -> BehaviorCatalog:
-    return BehaviorCatalog(
-        leaves={"fixed": FixedLeafType(), "read": ReadLeafType()},
-        trees={name: BehaviorTree.from_dict(tree) for name, tree in CASES["trees"].items()},
-    )

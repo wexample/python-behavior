@@ -18,8 +18,7 @@ class BehaviorResult(BaseClass):
     (`decided_by`) — the one that won a selector, the last one a sequence needed, or the one that cut —
     with what it answered (`outcome`, none for a composite holding no child); and, when asked for, every
     node read on the way (`trace`), in the order their answers were known."""
-
-    status: BehaviorStatus = public_field(description="The tree's answer.")
     decided_by: str = public_field(description="The id of the leaf or decorator that settled it, a subtree's under its own.")
     outcome: BehaviorLeafOutcome | None = public_field(default=None, description="What that one answered.")
+    status: BehaviorStatus = public_field(description="The tree's answer.")
     trace: list[BehaviorTraceStep] = public_field(factory=list, description="The nodes read, when asked for.")

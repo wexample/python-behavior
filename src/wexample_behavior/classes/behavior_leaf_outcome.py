@@ -14,7 +14,6 @@ class BehaviorLeafOutcome(BaseClass):
     """What a leaf answers: its status, what it read to answer so (`value` — a number, a word, an object),
     and, said in a few words, what decided it (`reason`). Only its status steers the tree; the rest is told
     to whoever reads its trace, or acts on its answer."""
-
+    reason: str | None = public_field(default=None, description="What decided it, in a few words.")
     status: BehaviorStatus = public_field(description="Success, failure, or still running.")
     value: Any = public_field(default=None, description="What it read to answer so.")
-    reason: str | None = public_field(default=None, description="What decided it, in a few words.")

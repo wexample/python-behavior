@@ -27,8 +27,25 @@ WRITTEN = {"root": {"id": "r", "type": "selector", "label": "Any way in", "child
 ]}}
 
 
+def test_a_trace_is_kept_only_when_asked_for() -> None:
+    tree = BehaviorTree.load(WRITTEN, catalog())
+
+    assert StatelessBehaviorEvaluator(catalog=catalog()).evaluate(tree, {"exposure": 0.1}).trace == []
+
+
 def test_a_tree_is_written_again_as_it_was_read() -> None:
     assert BehaviorTree.load(WRITTEN, catalog()).to_dict() == WRITTEN
+
+
+def test_a_tree_read_twice_answers_twice_the_same() -> None:
+    tree = BehaviorTree.load(WRITTEN, catalog())
+    evaluator = StatelessBehaviorEvaluator(catalog=catalog())
+
+    first = evaluator.evaluate(tree, {"exposure": 0.1}, trace=True)
+    second = evaluator.evaluate(tree, {"exposure": 0.1}, trace=True)
+
+    assert (first.status, first.decided_by, [step.to_dict() for step in first.trace]) == (second.status, second.decided_by, [step.to_dict() for step in second.trace])
+    assert first.status is BehaviorStatus.SUCCESS
 
 
 def test_a_tree_refused_says_every_issue() -> None:
@@ -46,6 +63,11 @@ def test_every_leaf_and_decorator_it_may_read_is_listed() -> None:
         ("d", "read"), ("a", "fixed"), ("s/open", "fixed"), ("s/calm", "fixed"), ("b", "fixed"),
     ]
     assert behavior_subtree_names(tree.root) == ["guards"]
+
+
+def test_running_stays_running_inverted() -> None:
+    assert BehaviorStatus.RUNNING.inverted() is BehaviorStatus.RUNNING
+    assert BehaviorStatus.SUCCESS.inverted() is BehaviorStatus.FAILURE
 
 
 @pytest.mark.parametrize(
@@ -74,25 +96,3 @@ def test_the_leaves_settling_a_tree_alone_are_found(root: dict, sufficient: list
     tree = BehaviorTree.load({"root": root}, catalog())
 
     assert [leaf_id for leaf_id, _ in behavior_sufficient_leaves(tree, catalog())] == sufficient
-
-
-def test_a_tree_read_twice_answers_twice_the_same() -> None:
-    tree = BehaviorTree.load(WRITTEN, catalog())
-    evaluator = StatelessBehaviorEvaluator(catalog=catalog())
-
-    first = evaluator.evaluate(tree, {"exposure": 0.1}, trace=True)
-    second = evaluator.evaluate(tree, {"exposure": 0.1}, trace=True)
-
-    assert (first.status, first.decided_by, [step.to_dict() for step in first.trace]) == (second.status, second.decided_by, [step.to_dict() for step in second.trace])
-    assert first.status is BehaviorStatus.SUCCESS
-
-
-def test_a_trace_is_kept_only_when_asked_for() -> None:
-    tree = BehaviorTree.load(WRITTEN, catalog())
-
-    assert StatelessBehaviorEvaluator(catalog=catalog()).evaluate(tree, {"exposure": 0.1}).trace == []
-
-
-def test_running_stays_running_inverted() -> None:
-    assert BehaviorStatus.RUNNING.inverted() is BehaviorStatus.RUNNING
-    assert BehaviorStatus.SUCCESS.inverted() is BehaviorStatus.FAILURE
