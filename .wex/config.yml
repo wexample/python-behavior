@@ -2,6 +2,6 @@ domain: behavior.wex
 global:
   name: behavior
   type: python-package
-  version: 1.0.1
+  version: 1.1.0
 wex:
   version: 6.0.189
